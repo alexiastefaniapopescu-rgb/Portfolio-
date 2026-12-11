@@ -81,8 +81,25 @@ body.inov #fl,body.inov #fr{opacity:0;pointer-events:none}
 #htitle .k::after{content:"";position:absolute;left:.05em;top:0;width:.06em;height:1.05em;background:currentColor;animation:blink 1s steps(1) infinite}
 @keyframes blink{50%{opacity:0}}
 #htitle{margin:0 0 clamp(22px,4vh,44px);padding:0 18px;text-align:center;font-family:Inter,system-ui,sans-serif;font-weight:500;letter-spacing:-.03em;color:#d24a97;font-size:clamp(20px,2.4vw,38px);line-height:1.1;position:relative;top:-7vh}
+#hdots,#hswipe{display:none}
+@media(max-width:700px){
+#track{scroll-snap-type:x mandatory;height:min(54vh,460px);gap:14px;padding:0 13vw;-webkit-overflow-scrolling:touch}
+#track>:first-child,#track>:last-child{margin:0}
+.grp{flex:0 0 74vw;scroll-snap-align:center;scroll-snap-stop:always;transition:opacity .4s,transform .4s;opacity:.45;transform:scale(.94)}
+.grp.cur{opacity:1;transform:none}
+.grp .bars{gap:3px}
+.st,.st:hover{flex:1 1 0}
+.grp.cur .st img{filter:none}
+#hcap{opacity:1;margin-top:18px;padding:0 18px}
+#hcap .anton{font-size:20px}
+#htitle{top:-3vh}
+#hdots{display:flex;justify-content:center;gap:8px;margin-top:14px}
+#hdots i{cursor:pointer;padding:0;box-sizing:content-box;border:6px solid transparent;background-clip:padding-box;width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.25;transition:opacity .3s,width .3s}
+#hdots i.on{opacity:1;width:18px;border-radius:3px}
+#hswipe{display:block;text-align:center;margin-top:14px;opacity:.5;font-size:10px;letter-spacing:.2em;text-transform:uppercase}
+}
 </style>
-<section id="home"><p id="htitle">come in, take a look around</p><div id="track"></div><div id="hcap"><span class="anton" id="hname"></span><span class="cap" id="hcat" style="opacity:.6"></span></div></section>
+<section id="home"><p id="htitle">come in, take a look around</p><div id="track"></div><div id="hcap"><span class="anton" id="hname"></span><span class="cap" id="hcat" style="opacity:.6"></span></div><div id="hdots"></div><span id="hswipe">swipe ← → · tap to open</span></section>
 
 <style>
 #slide{position:fixed;inset:0;background:var(--lt);color:var(--ink);opacity:0;pointer-events:none;transition:opacity .7s;z-index:10;overflow:hidden}
@@ -242,7 +259,10 @@ function build(){
     track.querySelectorAll('.st').forEach(x=>x.classList.toggle('hl',x.dataset.i===s.dataset.i&&x!==s));
     $('#hname').innerHTML=String(+s.dataset.i+1).padStart(2,'0')+' — '+p.name;$('#hcat').textContent=p.cat;$('#hcap').classList.add('on')});
   track.addEventListener('mouseleave',()=>{$('#hcap').classList.remove('on');track.querySelectorAll('.hl').forEach(x=>x.classList.remove('hl'))});
-  track.addEventListener('click',e=>{const s=e.target.closest('.st');if(s)openSlide(+s.dataset.i)});
+  track.addEventListener('click',e=>{const s=e.target.closest('.st');if(!s)return;if(isPh()){const g=s.closest('.grp');if(!g.classList.contains('cur')){g.scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'});return}}openSlide(+s.dataset.i)});
+  $('#hdots').innerHTML=P.map((_,i)=>`<i data-i="${i}"></i>`).join('');
+  $('#hdots').addEventListener('click',e=>{const d=e.target.closest('i');if(!d)return;const g=[...track.querySelectorAll('.grp')].find(g=>g.querySelector('.st').dataset.i===d.dataset.i);g&&g.scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'})});
+  track.addEventListener('scroll',phCur,{passive:true});setTimeout(phCur,50);
   $('#tlist').innerHTML=P.map((p,i)=>`<a class="tr rv" href="#${esc(p.id)}"><span class="cap n">${String(i+1).padStart(2,'0')}</span><span class="anton nm">${p.name}</span><span class="cap ca">${esc(p.cat)}</span><img src="${esc(p.hero)}" alt="" loading="lazy"></a>`).join('');
   route();
 }
@@ -256,6 +276,14 @@ let loaded=false;
 function finishLoad(){if(loaded)return;loaded=true;ln=100;$('#lnum').textContent='100';
   setTimeout(()=>{$('#loader').classList.add('done');typeTitle();track.querySelectorAll('.st').forEach((s,i)=>setTimeout(()=>s.classList.add('in'),60*(i%P.length)))},300)}
 
+function isPh(){return innerWidth<=700}
+let phLast=-1;
+function phCur(){if(!isPh())return;const gs=[...track.querySelectorAll('.grp')],c=innerWidth/2;let bi=0,bd=1e9;
+  gs.forEach((g,i)=>{const r=g.getBoundingClientRect(),d=Math.abs(r.left+r.width/2-c);if(d<bd){bd=d;bi=i}});
+  gs.forEach((g,i)=>g.classList.toggle('cur',i===bi));if(bi===phLast)return;phLast=bi;const pi=+(gs[bi].querySelector('.st')||{dataset:{i:0}}).dataset.i,p=P[pi];if(!p)return;
+  $('#hname').innerHTML=String(pi+1).padStart(2,'0')+' — '+p.name;$('#hcat').textContent=p.cat;
+  document.querySelectorAll('#hdots i').forEach((d,i)=>d.classList.toggle('on',i===pi))}
+window.addEventListener('resize',()=>{phLast=-1;phCur()});
 /* home: one frame per project, repeated so it loops forever */
 let tx=0,pos=0,W=0,hov=false,touching=false,tt=0;const RM=matchMedia('(prefers-reduced-motion: reduce)');
 function measure(){W=Math.max(1,track.scrollWidth-track.clientWidth);tx=Math.max(0,Math.min(W,tx));updTicks()}
@@ -271,7 +299,7 @@ track.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')drag={x:e.cl
 window.addEventListener('pointermove',e=>{if(drag){drag.m=Math.abs(e.clientX-drag.x);tx=drag.t-(e.clientX-drag.x)*1.4}});
 window.addEventListener('pointerup',()=>{if(drag&&drag.m>6){const stop=ev=>{ev.stopPropagation();ev.preventDefault()};track.addEventListener('click',stop,{capture:true,once:true})}drag=null});
 track.addEventListener('scroll',()=>{if(touching)pos=tx=track.scrollLeft;updTicks()},{passive:true});
-(function loop(){if(W&&mode==='home'&&!touching){W=Math.max(1,track.scrollWidth-track.clientWidth);tx=Math.max(0,Math.min(W,tx));if(drag)drag.t=Math.max(0,Math.min(W,drag.t));
+(function loop(){if(W&&mode==='home'&&!touching&&!isPh()){W=Math.max(1,track.scrollWidth-track.clientWidth);tx=Math.max(0,Math.min(W,tx));if(drag)drag.t=Math.max(0,Math.min(W,drag.t));
   pos+=(tx-pos)*.09;track.scrollLeft=pos}requestAnimationFrame(loop)})();
 function updTicks(){if(!W)return;const k=track.scrollWidth<=track.clientWidth+2?31:Math.round(track.scrollLeft/W*31);ticks.querySelectorAll('i').forEach((t,i)=>t.classList.toggle('on',i<=k))}
 
