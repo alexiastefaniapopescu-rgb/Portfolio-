@@ -120,6 +120,14 @@ html.inov .ov.on{display:block;position:relative;inset:auto;overflow:visible;hei
 .ph .rv{opacity:1!important;transform:none!important}
 }
 #letters{z-index:2}
+
+.vp .play{display:flex;align-items:center;gap:16px;width:100%;padding:18px 0;border-top:1px solid rgba(232,229,223,.14);border-bottom:1px solid rgba(232,229,223,.14);text-align:left}
+.vp .pb{flex:0 0 46px;height:46px;border-radius:50%;border:1px solid currentColor;position:relative}
+.vp .pb::after{content:"";position:absolute;left:18px;top:14px;border-left:13px solid currentColor;border-top:9px solid transparent;border-bottom:9px solid transparent}
+.vp .cap{font-size:11px;letter-spacing:.14em;line-height:1.5}
+#vmodal{position:fixed;inset:0;z-index:300;background:rgba(10,10,10,.94);display:flex;align-items:center;justify-content:center;padding:70px 16px 40px}
+#vmodal video{max-width:100%;max-height:100%;display:block;background:#000}
+#vmodal .x{position:absolute;top:22px;right:18px;width:42px;height:42px;border-radius:50%;border:1px solid #e8e5df;color:#e8e5df;font-size:22px;line-height:40px;text-align:center}
 </style>
 <section id="home"><p id="htitle">come in, take a look around</p><div id="track"></div><div id="hcap"><span class="anton" id="hname"></span><span class="cap" id="hcat" style="opacity:.6"></span></div><div id="hdots"></div><span id="hswipe">swipe ← → · tap to open</span></section>
 
@@ -308,6 +316,13 @@ function finishLoad(){if(loaded)return;loaded=true;ln=100;$('#lnum').textContent
   setTimeout(()=>{$('#loader').classList.add('done');typeTitle();track.querySelectorAll('.st').forEach((s,i)=>setTimeout(()=>s.classList.add('in'),60*(i%P.length)))},300)}
 
 function isPh(){return innerWidth<=700}
+function openVid(src){closeVid();const m=document.createElement('div');m.id='vmodal';m.innerHTML=`<button class="x" aria-label="Close">×</button><video src="${src}" autoplay muted loop playsinline controls></video>`;document.body.appendChild(m);
+  m.addEventListener('click',e=>{if(e.target===m||e.target.closest('.x'))closeVid()});const v=m.querySelector('video');const p=v.play();if(p&&p.catch)p.catch(()=>{})}
+function closeVid(){const m=$('#vmodal');if(!m)return;const v=m.querySelector('video');if(v){v.pause();v.removeAttribute('src');v.load()}m.remove()}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.play[data-v]');if(b)openVid(b.dataset.v)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeVid()});
+window.addEventListener('hashchange',closeVid);
+
 new MutationObserver(()=>document.documentElement.classList.toggle('inov',document.body.classList.contains('inov'))).observe(document.body,{attributes:true,attributeFilter:['class']});
 let phLast=-1;
 function phCur(){if(!isPh())return;const gs=[...track.querySelectorAll('.grp')],c=innerWidth/2;let bi=0,bd=1e9;
@@ -357,8 +372,8 @@ function vstyle(s){if(!/\.mp4$/.test(s))return '';const a=(VAR[s.replace(/\.mp4$
 const VAR={ag_loop:'800/480',ag_night:'480/848',cel_anim:'848/480',pz_anim:'480/672',pz_assembly:'976/480',sj_anim:'1/1'};
 function gal(imgs,caps,g,eq,keep){const n=imgs.length>=3?3:imgs.length;
   const AR=imgs.map(x=>{const b=x.replace(/\.mp4$/,'');if(/\.mp4$/.test(x)){const a=(VAR[b]||'16/9').split('/');return a[0]/a[1]}const d=DIM[x];return d?d[0]/d[1]:1});
-  const MF=AR.map((a,k)=>a>1.6||(/\.mp4$/.test(imgs[k])&&a>=1));const sm=MF.map((f,k)=>f?-1:k).filter(k=>k>=0);const M3=imgs.map(()=>false);if(sm.length%2){if(sm.length>=3)sm.slice(-3).forEach(k=>M3[k]=true);else MF[sm[0]]=true}
-  return `<div class="gal${eq?' eq':''}${keep?' keep':''}" style="--n:${n}${g?`;grid-template-columns:${esc(g)}`:''}">`+imgs.map((s,k)=>`<figure class="${/\.mp4$/.test(s)?'vf':'rv'}${MF[k]?' mf':''}${M3[k]?' m3':''}"${vstyle(s)}>${/\.mp4$/.test(s)?`<div class="vb" style="padding-top:${(()=>{const a=(VAR[s.replace(/\.mp4$/,'')]||'16/9').split('/');return (a[1]/a[0]*100).toFixed(2)})()}%"><video src="${esc(s)}" poster="poster_${esc(s.replace(/\.mp4$/,''))}.jpg" autoplay muted loop playsinline preload="auto"></video></div>`:`<img src="${esc(s)}"${wh(s)} alt="" loading="lazy" class="${/\.png$/.test(s)?'cut':''}">`}${caps[k]?`<figcaption class="cap">${esc(caps[k])}</figcaption>`:''}</figure>`).join('')+'</div>'}
+  const MF=AR.map((a,k)=>a>1.6||(/\.mp4$/.test(imgs[k])&&(a>=1||isPh())));const sm=MF.map((f,k)=>f?-1:k).filter(k=>k>=0);const M3=imgs.map(()=>false);if(sm.length%2){if(sm.length>=3)sm.slice(-3).forEach(k=>M3[k]=true);else MF[sm[0]]=true}
+  return `<div class="gal${eq?' eq':''}${keep?' keep':''}" style="--n:${n}${g?`;grid-template-columns:${esc(g)}`:''}">`+imgs.map((s,k)=>isPh()&&/\.mp4$/.test(s)?`<figure class="vp mf"><button class="play" data-v="${esc(s)}" aria-label="Play animation"><span class="pb"></span><span class="cap">${esc(caps[k]||'Animation')}</span></button></figure>`:`<figure class="${/\.mp4$/.test(s)?'vf':'rv'}${MF[k]?' mf':''}${M3[k]?' m3':''}"${vstyle(s)}>${/\.mp4$/.test(s)?`<div class="vb" style="padding-top:${(()=>{const a=(VAR[s.replace(/\.mp4$/,'')]||'16/9').split('/');return (a[1]/a[0]*100).toFixed(2)})()}%"><video src="${esc(s)}" poster="poster_${esc(s.replace(/\.mp4$/,''))}.jpg" autoplay muted loop playsinline preload="auto"></video></div>`:`<img src="${esc(s)}"${wh(s)} alt="" loading="lazy" class="${/\.png$/.test(s)?'cut':''}">`}${caps[k]?`<figcaption class="cap">${esc(caps[k])}</figcaption>`:''}</figure>`).join('')+'</div>'}
 function renderProj(i){const p=P[i],nx=P[(i+1)%P.length],pv=P[(i-1+P.length)%P.length];
   if(p.slides&&innerWidth>700){proj.classList.add('slided');proj.innerHTML=`<div class="slides">${p.slides.map(s=>{const o=typeof s==='string'?{img:s}:s,src=o.img.split('/').pop();return `<div class="sl"><img class="gh" src="${esc(src)}" alt="" loading="lazy">${[[0,61.6],[38,33.6],[66,0]].map((b,k)=>`<img class="bd rv" src="${esc(src)}" alt="" style="clip-path:inset(${b[0]}% 0 ${b[1]}% 0);transition-delay:${k*.14}s">`).join('')}${(o.v||[]).map(v=>`<video src="${esc(v.src)}" autoplay muted loop playsinline controls preload="metadata" style="left:${+v.x}%;top:${+v.y}%;width:${+v.w}%;height:${+v.h}%"></video>`).join('')}</div>`}).join('')}</div><div class="wrap"><div class="next"><div class="pn"><div><span class="cap" style="opacity:.55">← Previous project</span><button class="anton" id="prv">${pv.name}</button></div><div class="bk"><button class="cap u" id="bkg">Back to gallery</button></div><div><span class="cap" style="opacity:.55">Next project →</span><button class="anton" id="nxt">${nx.name}</button></div></div></div></div>`;proj.scrollTop=0;$('#nxt').onclick=()=>location.hash=nx.id;$('#prv').onclick=()=>location.hash=pv.id;$('#bkg').onclick=()=>$('#idx').click();observe(proj);return}
   proj.classList.remove('slided');
